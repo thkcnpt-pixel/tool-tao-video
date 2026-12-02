@@ -22,6 +22,7 @@ class SheetsClient:
     def __init__(self, sheet_id=None):
         self.sheet_id = sheet_id or os.environ["GOOGLE_SHEET_ID"]
         self.svc = build("sheets", "v4", credentials=get_credentials(), cache_discovery=False).spreadsheets()
+        self._insights_cache = None
 
     def ensure_tab(self):
         """Tạo tab Schedule + dòng tiêu đề nếu chưa có."""
@@ -72,12 +73,15 @@ class SheetsClient:
                                       body={"valueInputOption": "RAW", "data": data}).execute()
 
     def audience_insights(self):
-        """Phân tích toàn diện phản hồi khán giả từ các video đã đăng:
-        - top_winners: Top 4 video có điểm giữ chân & tương tác cao nhất.
-        - low_performers: 3 chủ đề ít tương tác nhất (để AI tránh lặp lại góc tiếp cận nhàm chán).
+        """Phân tích toàn diện phản hồi khán giả YouTube Shorts (có cache trong phiên chạy):
+        - winners: Top 4 video có điểm giữ chân (APV) & tương tác cao nhất trên YouTube.
+        - losers: 3 chủ đề ít tương tác nhất (để AI tránh lặp lại góc tiếp cận nhàm chán).
         - best_themes: Các bg_theme có điểm trung bình cao nhất.
-        - viewer_comments: Bình luận/yêu cầu thực tế của người xem dưới video.
+        - comments: Bình luận/yêu cầu thực tế của người xem dưới video YouTube.
         """
+        if self._insights_cache is not None:
+            return self._insights_cache
+
         try:
             from youtube_uploader import fetch_audience_comments, fetch_video_metrics
         except Exception:
@@ -113,22 +117,16 @@ class SheetsClient:
 
         scored.sort(key=lambda x: x[0], reverse=True)
         winners = [x[4] for x in scored[:4]]
-        try:
-            from tiktok_uploader import fetch_tiktok_top_videos
-            tt_winners = fetch_tiktok_top_videos(2)
-            if tt_winners:
-                winners = winners[:3] + tt_winners
-        except Exception:
-            pass
         with_views = [x for x in scored if x[1] > 0]
         losers = [f"{x[2]} ({x[1]} xem)" for x in with_views[-3:]] if len(with_views) >= 5 else []
         best_themes = sorted(theme_scores.keys(), key=lambda k: sum(theme_scores[k]) / len(theme_scores[k]), reverse=True)
-        return {
+        self._insights_cache = {
             "winners": winners,
             "losers": losers,
             "best_themes": best_themes,
             "comments": comments,
         }
+        return self._insights_cache
 
     def top_performing_hooks(self, n=4):
         """Trả về danh sách các chủ đề/tiêu đề hiệu quả nhất sắp theo Điểm Giữ Chân & Tương Tác."""

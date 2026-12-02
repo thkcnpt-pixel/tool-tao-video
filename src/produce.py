@@ -21,15 +21,14 @@ from sheets_client import SheetsClient  # noqa: E402
 from telegram_bot import TelegramBot  # noqa: E402
 import youtube_uploader  # noqa: E402
 import facebook_uploader  # noqa: E402
-import tiktok_uploader  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 VN = datetime.timezone(datetime.timedelta(hours=7))
 
 
 
-def build_community_post(topic, script):
-    """Tạo bài viết ngắn 3 gạch đầu dòng từ kịch bản để chủ kênh chạm 1 cái copy đăng Zalo / Tab Cộng đồng YouTube."""
+def build_community_post(topic, script, yt_url=""):
+    """Tạo bài viết ngắn 3 gạch đầu dòng kèm link Shorts để chủ kênh chạm 1 cái copy đăng Tab Bài đăng YouTube."""
     try:
         pts = []
         for sc in script.get("scenes", [])[:3]:
@@ -44,8 +43,9 @@ def build_community_post(topic, script):
                 pts.append(sc["title"])
         bullets = "\n".join(f"✅ {p}" for p in pts[:3])
         fp = str(script.get("full_prompt") or "").strip()
-        tail = f"📋 Mẫu Prompt: “{fp[:140]}”" if fp else "💬 Bạn đang dùng mẹo AI nào mỗi ngày? Chia sẻ bên dưới nhé!"
-        return f"🤖 {topic}\n{bullets}\n{tail}"[:360]
+        tail = f"📋 Mẫu Prompt: “{fp[:110]}”" if fp else "💬 Bạn đang dùng mẹo AI nào mỗi ngày? Chia sẻ bên dưới nhé!"
+        link_line = f"\n▶️ Xem hướng dẫn 25s: {yt_url}" if yt_url else ""
+        return (f"🤖 {topic}\n{bullets}\n{tail}"[:310] + link_line).strip()
     except Exception:
         return ""
 
@@ -74,6 +74,7 @@ def retry_pending_youtube(sheets, drive, bot):
                     pinned_question=sc_obj.get("pinned_question", ""),
                     youtube_title=sc_obj.get("youtube_title", ""),
                     full_prompt=sc_obj.get("full_prompt", ""),
+                    series_badge=sc_obj.get("badge", ""),
                 )
                 yt_url, yt_mode = (yt_res if isinstance(yt_res, tuple) else (yt_res, "PUBLIC"))
                 yt_id = yt_url.rsplit("/", 1)[-1]
@@ -130,13 +131,14 @@ def publish_from_vault(row, eff_slot, sheets, drive, bot, manual_approve=False):
     rem = buf_left.get("TRUA", 0) + buf_left.get("CHIEU", 0) + buf_left.get("TOI", 0)
     print(f"[vault] Xuất kho siêu tốc dòng {r} [{eff_slot}]: {row['id']} | drive_id={vid} (Còn {rem}/21 bài trong kho)")
 
-    pinned_q, yt_title, full_pr, comm_txt = "", "", "", ""
+    pinned_q, yt_title, full_pr, badge_txt = "", "", "", ""
+    sc_obj = {}
     try:
         sc_obj = json.loads(row.get("script_json") or "{}")
         pinned_q = sc_obj.get("pinned_question", "")
         yt_title = sc_obj.get("youtube_title", "")
         full_pr = sc_obj.get("full_prompt", "")
-        comm_txt = build_community_post(row["topic"], sc_obj)
+        badge_txt = sc_obj.get("badge", "")
     except Exception:
         pass
 
@@ -151,7 +153,8 @@ def publish_from_vault(row, eff_slot, sheets, drive, bot, manual_approve=False):
                 yt_res = youtube_uploader.upload_short(
                     mp4, row["caption"], row["topic"],
                     slot=eff_slot, auto_public=True,
-                    pinned_question=pinned_q, youtube_title=yt_title, full_prompt=full_pr,
+                    pinned_question=pinned_q, youtube_title=yt_title,
+                    full_prompt=full_pr, series_badge=badge_txt,
                 )
                 yt_url, yt_mode = (yt_res if isinstance(yt_res, tuple) else (yt_res, "PUBLIC"))
                 print(f"[youtube] Vault Auto-Publish OK ({yt_mode}): {yt_url}")
@@ -169,12 +172,7 @@ def publish_from_vault(row, eff_slot, sheets, drive, bot, manual_approve=False):
                 except Exception as ex:
                     print(f"[facebook] CẢNH BÁO ({ex!r})")
 
-            if tiktok_uploader.is_configured():
-                try:
-                    tiktok_uploader.upload_tiktok(mp4, row["caption"])
-                except Exception as ex:
-                    print(f"[tiktok] CẢNH BÁO ({ex!r})")
-
+        comm_txt = build_community_post(row["topic"], sc_obj, yt_url=yt_url or "")
         vault_note = f"Đã kiểm duyệt sẵn • Tồn kho còn {rem}/21 video"
         msg_id = bot.send_for_approval(
             mp4, row["id"], row["topic"], row["caption"],
@@ -294,6 +292,7 @@ def main():
                     pinned_question=script.get("pinned_question", ""),
                     youtube_title=script.get("youtube_title", ""),
                     full_prompt=script.get("full_prompt", ""),
+                    series_badge=script.get("badge", ""),
                 )
                 yt_url, yt_mode = (yt_res if isinstance(yt_res, tuple) else (yt_res, "PUBLIC"))
                 print(f"[youtube] Auto-Publish OK ({yt_mode}): {yt_url}")
@@ -311,14 +310,11 @@ def main():
                 except Exception as ex:
                     print(f"[facebook] CẢNH BÁO ({ex!r})")
 
-            if tiktok_uploader.is_configured():
-                try:
-                    tiktok_uploader.upload_tiktok(a.output, script["caption"])
-                except Exception as ex:
-                    print(f"[tiktok] CẢNH BÁO ({ex!r})")
-
-        msg_id = bot.send_for_approval(a.output, row["id"], row["topic"], script["caption"],
-                                       drive_id=vid, youtube_url=yt_url, youtube_mode=yt_mode, fb_url=fb_url, qa_note=qa_note, community_post=build_community_post(row["topic"], script))
+        msg_id = bot.send_for_approval(
+            a.output, row["id"], row["topic"], script["caption"],
+            drive_id=vid, youtube_url=yt_url, youtube_mode=yt_mode, fb_url=fb_url,
+            qa_note=qa_note, community_post=build_community_post(row["topic"], script, yt_url=yt_url or ""),
+        )
 
     yt_id = yt_url.rsplit("/", 1)[-1] if yt_url else ""
     ref_val = f"{vid}|{yt_id}" if yt_id else vid

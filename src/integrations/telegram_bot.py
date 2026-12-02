@@ -46,15 +46,17 @@ class TelegramBot:
         drive_link = f"\n🔗 <a href=\"https://drive.google.com/file/d/{drive_id}/view\">Xem file gốc trên Drive</a>" if drive_id else ""
 
         if youtube_url or fb_url:
-            yt_line = f"▶️ <b>YouTube ({esc(youtube_mode or 'PUBLIC')}):</b> {youtube_url}\n" if youtube_url else ""
+            yt_line = f"▶️ <b>YouTube Shorts ({esc(youtube_mode or 'PUBLIC')}):</b> {youtube_url}\n" if youtube_url else ""
             base_text = (
                 f"🚀 <b>ĐÃ TỰ ĐỘNG XUẤT BẢN ({esc(row_id)})</b>\n"
                 f"📌 <b>Chủ đề:</b> {esc_top}\n"
-                f"{yt_line}{fb_line}{qa_line}\n"
-                f"📋 <b>Chạm 1 cái để Copy Caption TikTok:</b>\n"
-                f"<pre>{esc_cap}</pre>"
+                f"{yt_line}{fb_line}{qa_line}"
             )
-            comm_block = f"\n\n📝 <b>Copy Bài Đăng Zalo / Cộng Đồng YT:</b>\n<pre>{esc_comm}</pre>" if esc_comm else ""
+            comm_block = (
+                f"\n📝 <b>Chạm 1 cái Copy đăng Tab Bài Đăng YouTube:</b>\n<pre>{esc_comm}</pre>"
+                if esc_comm
+                else f"\n📋 <b>Mô tả SEO YouTube:</b>\n<pre>{esc_cap}</pre>"
+            )
             if len(base_text) + len(comm_block) + len(drive_link) <= 1010:
                 text = base_text + comm_block + drive_link
             else:

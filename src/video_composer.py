@@ -152,8 +152,8 @@ def compose(timeline, bg_path, voice_path, out_path, music_path=None, music_volu
               "[2:a]volume=1.38[vo];[3:a]volume=0.32[sfx];"
               "[vo][sfx]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.96[a]")
     cmd += ["-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{total:.3f}", "-r", str(FPS),
-            "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(out_path)]
+            "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out_path)]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     try:
         for i, png in iter_frames(timeline, FPS, save_dir):

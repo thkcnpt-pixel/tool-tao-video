@@ -69,12 +69,13 @@ def main():
         pass
     print(f"[publish] đã khóa dòng {r} (status=DANG_DANG): id={row['id']} drive_id={drive_id}")
 
-    pinned_q, yt_title, full_pr = "", "", ""
+    pinned_q, yt_title, full_pr, badge_txt = "", "", "", ""
     try:
         sc_obj = json.loads(row.get("script_json") or "{}")
         pinned_q = sc_obj.get("pinned_question", "")
         yt_title = sc_obj.get("youtube_title", "")
         full_pr = sc_obj.get("full_prompt", "")
+        badge_txt = sc_obj.get("badge", "")
     except Exception:
         pass
 
@@ -90,7 +91,8 @@ def main():
                 yt_res = youtube_uploader.upload_short(
                     mp4, row["caption"], row["topic"],
                     slot=row.get("slot", ""), auto_public=True,
-                    pinned_question=pinned_q, youtube_title=yt_title, full_prompt=full_pr,
+                    pinned_question=pinned_q, youtube_title=yt_title,
+                    full_prompt=full_pr, series_badge=badge_txt,
                 )
                 yt_url, yt_mode = (yt_res if isinstance(yt_res, tuple) else (yt_res, "PUBLIC"))
                 print(f"[youtube] upload OK ({yt_mode}): {yt_url}")
@@ -103,23 +105,15 @@ def main():
             except Exception as ex:
                 print(f"[facebook] CẢNH BÁO ({ex!r})")
 
-        import tiktok_uploader
-        if tiktok_uploader.is_configured():
-            try:
-                tiktok_uploader.upload_tiktok(mp4, row["caption"])
-            except Exception as ex:
-                print(f"[tiktok] CẢNH BÁO ({ex!r})")
-
         bot = TelegramBot()
         final_mid = bot.send_final(
             mp4,
-            f"🚀 BẢN FINAL ĐÃ DUYỆT ({row['id']})\n"
-            f"📌 Tải video này đăng TikTok kèm nhạc trend:\n\n"
+            f"🚀 ĐÃ XUẤT BẢN LÊN YOUTUBE SHORTS ({row['id']})\n\n"
             f"{row['caption']}",
             youtube_url=yt_url,
         )
         bot.cleanup_duplicate_replies(row.get("telegram_msg_id"), final_mid)
-        print("[telegram] đã gửi bản final + caption sạch về Telegram")
+        print("[telegram] đã gửi bản final về Telegram")
 
     yt_id = yt_url.rsplit("/", 1)[-1] if yt_url else ""
     base_drv = str(drive_id).split("|")[0]
