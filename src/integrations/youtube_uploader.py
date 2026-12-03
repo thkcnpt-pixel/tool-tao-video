@@ -91,7 +91,8 @@ def get_youtube_service(scopes=None):
 
 def next_golden_publish_at(slot=""):
     """Tính mốc giờ vàng sắp tới (ISO 8601 UTC).
-    - Nếu thời điểm bấm Duyệt cách giờ vàng của ca đó trong khoảng [10 phút .. 8 tiếng] -> lên lịch (Scheduled) đúng giờ vàng.
+    - Nếu thời điểm upload cách giờ vàng của ca đó trong khoảng [10 phút .. 11 tiếng] -> lên lịch (Scheduled Public) đúng giờ vàng.
+    - Xử lý qua nửa đêm (VD: upload lúc 23:30 VN cho Ca Sáng 07:00 VN hôm sau).
     - Nếu đã qua giờ vàng của ca đó (hoặc sát dưới 10 phút) -> trả None để đăng Công khai (Public) ngay lập tức!
     """
     now_vn = datetime.datetime.now(VN)
@@ -100,7 +101,10 @@ def next_golden_publish_at(slot=""):
         return None
     target_vn = now_vn.replace(hour=hm[0], minute=hm[1], second=0, microsecond=0)
     diff_min = (target_vn - now_vn).total_seconds() / 60.0
-    if 10 <= diff_min <= 480:
+    if diff_min < -720:
+        target_vn += datetime.timedelta(days=1)
+        diff_min = (target_vn - now_vn).total_seconds() / 60.0
+    if 10 <= diff_min <= 660:
         utc_dt = target_vn.astimezone(datetime.timezone.utc)
         return utc_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     return None
@@ -476,9 +480,16 @@ def backfill_scheduled_comments(rows, check_latest=8):
         except Exception:
             pass
 
-        # 1) Thả bù Bình luận đầu tiên chứa Full Prompt nếu chưa có comment nào
+        # 1) Thả bù Bình luận đầu tiên chứa Full Prompt + link Series Playlist ngay khi video Scheduled mở Public
         if cmts == 0:
-            cmt = format_prompt_comment(sc_obj.get("full_prompt", ""), sc_obj.get("pinned_question", ""))
+            pl_id, pl_title, _ = ensure_series_playlist(sc_obj.get("badge", ""), row.get("topic", ""))
+            pl_url = f"https://www.youtube.com/playlist?list={pl_id}" if pl_id else ""
+            cmt = format_prompt_comment(
+                sc_obj.get("full_prompt", ""),
+                sc_obj.get("pinned_question", ""),
+                playlist_url=pl_url,
+                playlist_title=pl_title,
+            )
             if post_top_comment(vid, cmt, yt_service=yt_rw):
                 posted += 1
             continue
