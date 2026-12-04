@@ -1,4 +1,4 @@
-name: Produce Short Video (2 ca vàng/ngày: 11:45 & 20:00 VN)
+name: "Produce Short Video (2 ca vàng/ngày - 11h45 & 20h00 VN)"
 
 on:
   schedule:
