@@ -1,13 +1,11 @@
-name: Buffer Factory (Kho Dự Trữ 21 Video 4 Ca/Ngày - Trưa, Chiều & Tối)
+name: Buffer Factory (Kho Dự Trữ 14 Video — 2 Ca Vàng Trưa & Tối)
 
 on:
   schedule:
-    # Đặt ngay sau 4 khung giờ vàng (07:19, 12:19, 16:49, 20:49 VN + 00:19 đêm) để vừa thả bù Bình luận Prompt ngay khi video lên sóng, vừa nạp đầy kho 21/21:
-    - cron: "19 0 * * *"
-    - cron: "19 5 * * *"
-    - cron: "49 9 * * *"
-    - cron: "49 13 * * *"
-    - cron: "19 17 * * *"
+    # Chạy ngay sau 2 giờ vàng (12:09 VN, 20:19 VN) + 1 đợt nạp đêm (01:19 VN) để thả bù Bình luận Prompt & tự động trả lời khán giả + nạp đầy kho 14/14:
+    - cron: "9 5 * * *"
+    - cron: "19 13 * * *"
+    - cron: "19 18 * * *"
   workflow_dispatch:
     inputs:
       batch_size:

@@ -22,7 +22,7 @@ def main():
                     print(f"[purge] bỏ qua file {ref}: {ex!r}")
             sheets.update(r["_row"], status="DA_HUY", video_url_or_drive_id="")
             n_vid += 1
-        elif r["status"] == "CHO_TAO" and str(r["id"]).startswith("BUF_"):
+        elif r["status"] == "CHO_TAO":
             sheets.update(r["_row"], status="DA_HUY")
             n_topic += 1
     print(f"[purge] đã hủy {n_vid} video dựng sẵn + {n_topic} chủ đề chờ tạo cũ")

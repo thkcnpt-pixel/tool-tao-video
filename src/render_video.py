@@ -13,7 +13,7 @@ import tts_engine  # noqa: E402
 import video_composer  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-PAD = 0.18
+PAD = 0.08
 PAD_LAST = 0.0
 
 # Khớp nhạc nền theo đúng màu chủ đề / tâm trạng video (Theme-Matched Soundtrack)

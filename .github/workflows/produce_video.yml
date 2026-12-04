@@ -1,21 +1,16 @@
-name: Produce Short Video (4 ca/ngày)
+name: Produce Short Video (2 ca vàng/ngày: 11:45 & 20:00 VN)
 
 on:
   schedule:
-    # Chạy trước khung giờ vàng ~4.5 tiếng ở phút lẻ (:17/:47) để triệt tiêu hoàn toàn độ trễ hàng đợi GitHub Actions,
-    # đồng thời cho YouTube xử lý xong chuẩn nét 1080p VP9/AV1 trước khi tự động mở Công khai đúng từng giây:
-    # Ca 1 (Sáng 07:00 VN)  -> Chạy lúc 02:17 VN (19:17 UTC hôm trước)
-    - cron: "17 19 * * *"
-    # Ca 2 (Trưa 12:00 VN)  -> Chạy lúc 07:17 VN (00:17 UTC)
+    # Chạy trước 2 khung giờ vàng đỉnh cao ~4.5 tiếng để triệt tiêu độ trễ GitHub + YouTube xử lý xong 1080p HD trước giờ mở Công khai:
+    # Ca 1 (Trưa 11:45 VN) -> Chạy lúc 07:17 VN (00:17 UTC)
     - cron: "17 0 * * *"
-    # Ca 3 (Chiều 16:30 VN) -> Chạy lúc 11:47 VN (04:47 UTC)
-    - cron: "47 4 * * *"
-    # Ca 4 (Tối 20:30 VN)   -> Chạy lúc 15:47 VN (08:47 UTC)
-    - cron: "47 8 * * *"
+    # Ca 2 (Tối 20:00 VN)  -> Chạy lúc 15:17 VN (08:17 UTC)
+    - cron: "17 8 * * *"
   workflow_dispatch:
     inputs:
       slot:
-        description: "Ca phát sóng (SANG / TRUA / CHIEU / TOI - để trống sẽ lấy theo giờ hiện tại)"
+        description: "Ca phát sóng (TRUA / TOI / SANG / CHIEU - để trống sẽ lấy theo giờ hiện tại)"
         required: false
         default: ""
       seed_topic:
@@ -76,10 +71,8 @@ jobs:
           SLOT_VAL="${{ github.event.inputs.slot }}"
           if [ -z "$SLOT_VAL" ]; then
             case "${{ github.event.schedule }}" in
-              "17 19 * * *") SLOT_VAL="SANG" ;;
-              "17 0 * * *")  SLOT_VAL="TRUA" ;;
-              "47 4 * * *")  SLOT_VAL="CHIEU" ;;
-              "47 8 * * *")  SLOT_VAL="TOI" ;;
+              "17 0 * * *") SLOT_VAL="TRUA" ;;
+              "17 8 * * *") SLOT_VAL="TOI" ;;
             esac
           fi
           ARGS=""

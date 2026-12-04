@@ -15,12 +15,12 @@ YT_SCOPES = [
 ]
 VN = datetime.timezone(datetime.timedelta(hours=7))
 
-# Giờ vàng phát sóng 4 ca/ngày (giờ, phút) theo giờ Việt Nam UTC+7 (cách đều 4-5 tiếng)
+# 2 khung giờ vàng đỉnh cao Việt Nam UTC+7 (cách nhau > 8 tiếng để mỗi video có không gian gom đề xuất)
 SLOT_SCHEDULE_VN = {
-    "SANG": (7, 0),     # đi làm/đi học, lướt điện thoại buổi sáng
-    "TRUA": (12, 0),    # nghỉ trưa
-    "CHIEU": (16, 30),  # tan tầm / giải cứu việc văn phòng cuối ngày
-    "TOI": (20, 30),    # khung vàng giải trí buổi tối
+    "SANG": (7, 0),     # thủ công / dự phòng
+    "TRUA": (11, 45),   # khung vàng nghỉ trưa
+    "CHIEU": (16, 30),  # thủ công / dự phòng
+    "TOI": (20, 0),     # khung vàng giải trí buổi tối
 }
 
 
@@ -238,7 +238,7 @@ def _split_caption(caption, topic, youtube_title="", full_prompt="", playlist_ur
         f"{pl_block}"
         "━━━━━━━━━━━━━━━━━━━━\n"
         "🤖 Thiện AI Thực Chiến (@thiennguyen_ai)\n"
-        "⚡ Mẹo AI, ChatGPT, Gemini & Tự động hóa thực chiến tiếng Việt mỗi ngày (07:00 • 12:00 • 16:30 • 20:30).\n"
+        "⚡ Mẹo AI, ChatGPT, Gemini & Tự động hóa thực chiến tiếng Việt mỗi ngày (11:45 • 20:00).\n"
         "🔔 Bấm Đăng ký kênh để không bỏ lỡ tập tiếp theo trong Series!\n\n"
         + " ".join(kw_tags)
     )

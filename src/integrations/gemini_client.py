@@ -167,17 +167,31 @@ def fetch_tech_headlines(limit=8):
     return items[:limit]
 
 
+def _is_debate_or_news_topic(topic):
+    low = str(topic or "").lower()
+    return bool(re.search(r"cảnh báo|pháp lý|khởi tố|so sánh|tranh cãi|sai lầm|sự thật|tin nóng|nên dùng|hay chọn|vs\b", low))
+
+
 def build_prompt(topic, slot, recent, theme=None, top_hooks=()):
     avoid = "\n".join(f"- {t}" for t in recent) or "(chưa có)"
     seed_idx = sum(ord(c) for c in f"{topic}|{recent[-1] if recent else ''}")
     chosen_theme = theme if theme in THEMES else THEMES[seed_idx % len(THEMES)]
     prof = THEME_VISUAL_PROFILE[chosen_theme]
     voice = ("vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural")[seed_idx % 2]
-    cta_btn = SLOT_CTA_BUTTON.get(slot, "📋 Copy trọn bộ Prompt dưới Bình luận")
+    is_debate = _is_debate_or_news_topic(topic)
+    cta_btn = (
+        "👇 Bạn chọn A hay B? Comment ngay!"
+        if is_debate
+        else SLOT_CTA_BUTTON.get(slot, "📋 Copy trọn bộ Prompt dưới Bình luận")
+    )
+    cta_voice_rule = (
+        "Trong `cta.voiceover`, đặt 1 câu hỏi ngắn (8-12 từ) mời khán giả chọn phe hoặc nêu quan điểm dưới bình luận; KHÔNG nhắc đến câu lệnh mẫu nếu bài không có Prompt."
+        if is_debate
+        else "Trong `cta.voiceover`, nhắc cực gọn (8-12 từ) rằng trọn bộ câu lệnh mẫu đã để sẵn dưới phần bình luận để lưu về dùng ngay."
+    )
     series_badge = _suggest_series_badge(topic, (seed_idx % 18) + 1)
     hooks_txt = "\n".join("- " + h for h in top_hooks) if top_hooks else "(đang thu thập dữ liệu)"
-    scene_range = "2 đến 3" if (seed_idx % 2 == 0) else "3 đến 4"
-    return f"""Bạn là biên tập viên video ngắn tiếng Việt cho kênh 'Thiện AI Thực Chiến' (18-28 giây).
+    return f"""Bạn là biên tập viên YouTube Shorts siêu giữ chân cho kênh 'Thiện AI Thực Chiến' (thời lượng CHUẨN 14-18 giây để kéo tỷ lệ xem hết > 100%).
 Chủ đề: {topic}
 {SLOT_HINT.get(slot, '')}
 Dùng bg_theme = "{chosen_theme}".
@@ -185,83 +199,69 @@ Dùng bg_theme = "{chosen_theme}".
 Các chủ đề đã làm gần đây (KHÔNG lặp lại góc nhìn/nội dung):
 {avoid}
 
-Các video hiệu quả nhất của kênh để học phong cách giật tít Hook ngắn gọn, cuốn hút:
+Các video hiệu quả nhất của kênh để học phong cách giật tít Hook:
 {hooks_txt}
 
-Yêu cầu:
+Yêu cầu BẮT BUỘC (tối ưu tỷ lệ giữ chân 2 giây đầu & APV > 100%):
 - Chỉ trả về MỘT đối tượng JSON hợp lệ, đúng cấu trúc mẫu dưới đây, không markdown.
-- Tiếng Việt có dấu, tự nhiên, tuyệt đối không dùng từ mua bán lộ liễu, không đọc số điện thoại/Zalo.
-- badge: đặt đúng theo format Series có đánh số là "{series_badge}" (giúp người xem theo dõi trọn bộ Series trên kênh).
-- youtube_title: tiêu đề số 1 tối ưu CTR & tìm kiếm tiếng Việt (35-58 ký tự), có con số/kết quả cụ thể, KHÔNG chứa dấu #.
-- youtube_title_alt: tiêu đề dự phòng A/B Testing (35-58 ký tự) viết theo góc đánh vào SAI LẦM hoặc CÂU HỎI TÒ MÒ khác hẳn youtube_title, KHÔNG chứa dấu #.
-- HOOK 2 GIÂY ĐẦU: hook.voiceover tối đa 12 từ, đánh thẳng vào kết quả/nỗi đau cụ thể (con số, thời gian), không chào hỏi.
-- Mỗi cảnh CHỮ TRÊN MÀN HÌNH CỰC NGẮN (ưu tiên 3-6 từ/mục) để đọc được ngay trên điện thoại; chi tiết đưa vào voiceover.
-- hook.headline: đúng 3 dòng, mỗi dòng tối đa 18 ký tự; dòng cuối là dòng nhấn mạnh. Áp dụng phong cách: {HOOK_ARCHETYPES[seed_idx % len(HOOK_ARCHETYPES)]}
-- scenes: chọn {scene_range} cảnh phù hợp nhất trong 10 loại: quiz_poll, before_after, chat_demo, prompt_card, myth_vs_fact, checklist_card, ranking_card, comparison, stat_card, bullet_steps (mỗi loại tối đa 1 lần; KHUYẾN KHÍCH có ít nhất 1 cảnh tương tác `quiz_poll` hoặc `before_after` để kích thích người xem bình luận A/B).
-- quiz_poll: option_a và option_b mỗi mục tối đa 32 ký tự; winner là "A" hoặc "B"; vote_split dạng "82%". Trong voiceover cảnh quiz_poll, mời nhanh người xem đoán A hay B.
-- before_after: before_text và after_text mỗi mục tối đa 36 ký tự; speedup tối đa 18 ký tự (VD: "10X NHANH HƠN").
-- checklist_card: items gồm 3 mục ngắn (mỗi mục tối đa 30 ký tự).
-- ranking_card: ranks gồm đúng 3 mục xếp theo thứ tự từ Hạng 3 -> Hạng 2 -> Hạng 1 (mỗi mục tối đa 30 ký tự).
-- prompt_card: prompt_text là câu lệnh tóm tắt 10-18 từ dễ đọc trên màn hình; result_note tối đa 40 ký tự.
-- myth_vs_fact: myth và fact mỗi mục tối đa 40 ký tự.
-- comparison: left_items và right_items cùng 3 mục, mỗi mục tối đa 28 ký tự. bullet_steps: đúng 3 bước, mỗi bước tối đa 40 ký tự.
-- stat_card & cta: metric / highlight_metric bắt đầu bằng con số (vd 10X, 70%, 3X, 85%).
-- cta.button_text: đặt đúng là "{cta_btn}". Trong `cta.voiceover`, khéo léo nhắc người xem lấy câu lệnh đầy đủ dưới phần bình luận trước khi nối sang cụm cầu nối vòng lặp.
-- full_prompt: trọn bộ câu lệnh Prompt mẫu ĐẦY ĐỦ, CHI TIẾT (30-60 từ, có ngoặc vuông [như thế này] ở chỗ người dùng tự thay thông tin) để hệ thống tự động ghim vào Bình luận đầu tiên trên YouTube cho khán giả copy dùng ngay!
-- pinned_question: 1 câu hỏi cực dễ trả lời bằng 1 từ hoặc chọn A/B dưới bình luận (kích thích tăng vọt số comment).
-- Mỗi voiceover 10-20 từ (tổng toàn video 45-95 từ).
-- KỸ THUẬT CÂU GHÉP VÒNG LẶP (SPLIT-SENTENCE SEAMLESS LOOP — BẮT BUỘC):
-  + Câu cuối của `cta.voiceover` và câu đầu của `hook.voiceover` PHẢI LÀ 2 NỬA CỦA CÙNG MỘT CÂU TIẾNG VIỆT!
-  + Cụ thể: `cta.voiceover` kết thúc bằng một cụm dẫn mở KHÔNG CÓ DẤU CHẤM CUỐI (ví dụ: "...trọn bộ câu lệnh mình để sẵn dưới bình luận, và lý do chính là vì"), còn `hook.voiceover` bắt đầu nối tiếp luôn vào cụm đó (ví dụ: "90% người dùng AI vẫn đang làm thủ công bước này...").
-  + TUYỆT ĐỐI KHÔNG ĐƯỢC copy nguyên câu của hook.voiceover sang cta.voiceover!
+- Tiếng Việt đời thường, tự nhiên như người bạn rành công nghệ chia sẻ; TUYỆT ĐỐI KHÔNG dùng văn phong học thuật khô khan, không mua bán, không số điện thoại/Zalo.
+- badge: đặt đúng là "{series_badge}".
+- youtube_title: tiêu đề số 1 giật tít tò mò + con số cụ thể (35-56 ký tự), KHÔNG chứa dấu #.
+- youtube_title_alt: tiêu đề dự phòng A/B Testing (35-56 ký tự) viết theo góc CẢNH BÁO SAI LẦM hoặc CÂU HỎI GÂY TÒ MÒ khác hẳn youtube_title, KHÔNG chứa dấu #.
+- HOOK 2 GIÂY ĐẦU (QUAN TRỌNG SỐ 1 — QUYẾT ĐỊNH 80% LƯỢT XEM):
+  + `hook.voiceover` PHẢI là MỘT CÂU TIẾNG VIỆT HOÀN CHỈNH, CÓ ĐỦ CHỦ NGỮ, ĐỘC LẬP 100%, dài 8-12 từ, đánh thẳng vào nỗi đau đời thường hoặc con số gây sốc ngay giây 0:00 (VD: "Đừng tốn 500 nghìn mua ChatGPT Plus trước khi biết mẹo này!").
+  + TUYỆT ĐỐI CẤM viết câu cụt đầu, câu bắt đầu bằng chữ thường, hoặc câu bỏ lửng kiểu "và lý do chính là vì...".
+  + `hook.headline`: đúng 3 dòng, mỗi dòng tối đa 16 ký tự; dòng cuối là dòng nhấn mạnh. Áp dụng: {HOOK_ARCHETYPES[seed_idx % len(HOOK_ARCHETYPES)]}
+- NHỊP ĐỘ SIÊU TỐC 14-18 GIÂY:
+  + `scenes`: CHỈ CHỌN ĐÚNG 2 CẢNH đắt giá nhất trong 10 loại: quiz_poll, before_after, chat_demo, prompt_card, myth_vs_fact, checklist_card, ranking_card, comparison, stat_card, bullet_steps (2 cảnh khác loại nhau; ưu tiên có 1 cảnh tương tác `quiz_poll` hoặc `before_after` để kích thích bình luận).
+  + Chữ trên màn hình CỰC NGẮN (3-6 từ/mục) để đọc lướt trong 1 giây trên điện thoại.
+  + Mỗi `voiceover` dài 10-16 từ; TỔNG TOÀN VIDEO chỉ 42-62 từ để video gói gọn trong 14-18 giây!
+- quiz_poll: option_a và option_b mỗi mục tối đa 30 ký tự; winner là "A" hoặc "B"; vote_split dạng "84%".
+- before_after: before_text và after_text mỗi mục tối đa 34 ký tự; speedup tối đa 18 ký tự (VD: "10X NHANH HƠN").
+- checklist_card: 3 mục ngắn (<= 30 ký tự). ranking_card: 3 mục từ Hạng 3 -> Hạng 2 -> Hạng 1 (<= 30 ký tự).
+- prompt_card: prompt_text 10-16 từ dễ đọc; result_note <= 38 ký tự.
+- myth_vs_fact: myth và fact mỗi mục <= 38 ký tự.
+- comparison: left_items & right_items cùng 3 mục (<= 26 ký tự). bullet_steps: đúng 3 bước (<= 36 ký tự).
+- stat_card & cta: metric / highlight_metric bắt đầu bằng con số (vd 10X, 70%, 500K, 15S).
+- cta.button_text: đặt đúng là "{cta_btn}". {cta_voice_rule}
+- TUYỆT ĐỐI KHÔNG gắn các cụm câu nối lặp lại kiểu "và lý do chính là vì..." ở cuối `cta.voiceover`. Kết câu dứt khoát, tự nhiên!
+- full_prompt: trọn bộ câu lệnh Prompt mẫu ĐẦY ĐỦ, CHI TIẾT (30-55 từ, có ngoặc vuông [như thế này]) để ghim dưới bình luận (nếu bài tin tức/tranh luận không cần prompt thì để chuỗi rỗng "").
+- pinned_question: 1 câu hỏi cực dễ trả lời bằng 1 từ hoặc chọn A/B dưới bình luận để kéo tương tác.
 - mascot={str(prof["mascot"]).lower()}, voice="{voice}", voice_rate="+12%".
 
-Cấu trúc mẫu (chỉ chọn {scene_range} cảnh trong scenes):
+Cấu trúc mẫu (CHỈ CHỌN ĐÚNG 2 CẢNH trong scenes):
 {json.dumps(SCHEMA_EXAMPLE, ensure_ascii=False, indent=1)}"""
 
 
-
-LOOP_BRIDGES = (
-    "và lý do chính là vì",
-    "bởi vì sự thật là",
-    "và điều ít ai để ý là",
-    "nhưng hãy nhớ một điều là",
-    "và bí quyết cốt lõi nằm ở chỗ",
-    "bởi ngay lúc này",
-    "và để hiểu tại sao thì",
+_TRAILING_LOOP_RE = re.compile(
+    r"(?:,?\s*(?:và lý do chính là(?: vì)?|bởi vì sự thật là|và điều ít ai để ý là|"
+    r"nhưng hãy nhớ một điều là|và bí quyết cốt lõi nằm ở chỗ|bởi ngay lúc này|"
+    r"và để hiểu tại sao thì|và thực tế đáng kinh ngạc là|và điều tuyệt vời nhất là|"
+    r"và đã bao giờ bạn tự hỏi|nhưng trước hết))+\s*[.,?!…]*$",
+    flags=re.I,
 )
 
 
 def _enforce_seamless_loop(hook_obj, cta_obj, topic):
-    """Đảm bảo 100% cuối cta.voiceover và đầu hook.voiceover ghép thành 1 câu tiếng Việt liền mạch không dấu chấm ngắt."""
-    h_vo = str(hook_obj.get("voiceover", "")).strip()
-    c_vo = str(cta_obj.get("voiceover", "")).strip()
+    """Làm sạch triệt để câu Hook giây 0:00 và câu CTA cuối bài:
+    - Xóa sạch các đuôi nối lặp bắp còn sót.
+    - Đảm bảo Hook luôn viết hoa đầu câu và không bị cụt lửng.
+    - Đảm bảo CTA kết thúc dứt khoát, tự nhiên, không bao giờ lặp 2 cụm nối.
+    """
+    h_vo = _TRAILING_LOOP_RE.sub("", str(hook_obj.get("voiceover", "")).strip()).strip(" ,;:-")
+    if h_vo and h_vo[0].islower():
+        h_vo = h_vo[0].upper() + h_vo[1:]
+    if h_vo and h_vo[-1] not in ".?!":
+        h_vo += "!"
+    if len(h_vo) < 12:
+        h_vo = f"Đừng bỏ qua mẹo {topic} siêu nhanh này!"
+    hook_obj["voiceover"] = h_vo
 
-    if c_vo.lower() == h_vo.lower() or len(c_vo) < 15:
-        metric = cta_obj.get("highlight_metric", "70%")
-        summary = cta_obj.get("summary", "tối ưu hiệu suất làm việc mỗi ngày")
-        c_vo = f"Áp dụng ngay để đạt hiệu quả {metric}, {summary.lower()}"
-
-    # Bỏ các câu chào đóng kín ở cuối CTA và các từ nối cụt lửng
-    c_vo = re.sub(r"[.?!…]+\s*(Đừng quên|Hãy bấm|Nhớ bấm|Chúc các bạn)[^.?!…]*[.?!…]*$", "", c_vo, flags=re.I).strip()
-    c_vo = c_vo.rstrip(".?!…,; ")
-    c_vo = re.sub(r"(?:,?\s+(?:và|nhưng|hoặc|bởi|vì|để|để bắt đầu|nhé|nha))+$", "", c_vo, flags=re.I).rstrip(".?!…,; ")
-
-    lower_c = c_vo.lower()
-    has_bridge = any(lower_c.endswith(b) for b in LOOP_BRIDGES)
-    if not has_bridge:
-        lower_h = h_vo.lower()
-        first_clause = re.split(r"[.?!]", h_vo)[0]
-        if "?" in first_clause or lower_h.startswith(("tại sao", "làm sao", "khi nào", "có nên", "bạn có")):
-            bridge = "và đã bao giờ bạn tự hỏi"
-        elif lower_h.startswith(("đừng", "hãy", "chỉ cần", "thử")):
-            bridge = "nhưng trước hết"
-        elif re.match(r"^(\d+|hơn|chỉ|tới|năm)", lower_h):
-            bridge = "và thực tế đáng kinh ngạc là"
-        else:
-            bridge = "và điều tuyệt vời nhất là"
-        c_vo = f"{c_vo}, {bridge}"
-
+    c_vo = _TRAILING_LOOP_RE.sub("", str(cta_obj.get("voiceover", "")).strip()).strip(" ,;:-")
+    if not c_vo or c_vo.lower() == h_vo.lower() or len(c_vo) < 12:
+        c_vo = "Lưu ngay mẹo này lại và comment ý kiến của bạn bên dưới nhé!"
+    elif c_vo[-1] not in ".?!":
+        c_vo += "!"
     cta_obj["voiceover"] = c_vo
 
 def validate(s, slot=""):
@@ -530,6 +530,14 @@ def _format_insights_block(insights=None):
     return ("\n\n" + "\n\n".join(parts)) if parts else ""
 
 
+def _pick_fresh_theme(seed_str, offset=0):
+    """Xoay vòng đa dạng 8 giao diện theo thời gian + nội dung chủ đề, không bao giờ bị kẹt cứng 1 màu."""
+    import zlib
+    day_seed = int(time.time() // 3600)
+    h = zlib.crc32(str(seed_str or "").encode("utf-8"))
+    return THEMES[(day_seed + h + offset) % len(THEMES)]
+
+
 def generate_topic(slot, recent=(), api_key=None, insights=None):
     keys = get_api_keys(api_key)
     avoid = "\n".join(f"- {t}" for t in recent) or "(chưa có)"
@@ -541,23 +549,27 @@ def generate_topic(slot, recent=(), api_key=None, insights=None):
     trends = fetch_yt_autocomplete()
     trend_block = ("\nTừ khóa người Việt ĐANG TÌM NHIỀU trên YouTube:\n" + "\n".join(f"- {x}" for x in trends[:8])) if trends else ""
     ins_block = _format_insights_block(insights)
-    prompt = f"""Bạn là biên tập viên kênh 'Thiện AI Thực Chiến'.
+    prompt = f"""Bạn là biên tập viên YouTube Shorts cho kênh 'Thiện AI Thực Chiến'.
 Ca phát sóng: {slot} — {SLOT_HINT.get(slot, '')}{news_block}{trend_block}{ins_block}
+
+Yêu cầu ĐẠI CHÚNG (kéo lượt xem từ người dùng phổ thông — sinh viên, dân văn phòng, người kinh doanh nhỏ):
+- Chọn 1 chủ đề CỰC ĐỜI THƯỜNG, có con số/tình huống cụ thể khiến người lướt phải dừng lại ngay (VD: "3 web AI miễn phí thay ChatGPT Plus 500k/tháng", "Sửa file Excel nghìn dòng trong 10 giây bằng 1 câu lệnh").
+- TUYỆT ĐỐI CẤM văn phong báo cáo doanh nghiệp khô khan (cấm các cụm kiểu "hạ tầng dữ liệu", "quản trị doanh nghiệp", "ngân sách doanh nghiệp", "dịch thuật chuyên ngành").
+
 Các chủ đề đã làm gần đây (TUYỆT ĐỐI KHÔNG TRÙNG LẶP):
 {avoid}
 
-Hãy đề xuất 1 chủ đề video ngắn (20-30 giây) đánh trúng nhu cầu tìm kiếm hoặc câu hỏi của khán giả.
-Trả về JSON: {{"topic": "Tên chủ đề ngắn gọn 10-18 từ", "bg_theme": "{'|'.join(THEMES)}"}}"""
-    rotated_theme = THEMES[len(recent) % len(THEMES)]
+Trả về JSON: {{"topic": "Tên chủ đề đời thường, tò mò 10-16 từ", "bg_theme": "{'|'.join(THEMES)}"}}"""
     for model in MODELS[:5]:
         try:
             res, _ = _call_with_rotation(model, prompt, keys)
             topic = str(res.get("topic", "")).strip()
             if topic:
-                return topic, rotated_theme
+                return topic, _pick_fresh_theme(topic)
         except Exception:
             time.sleep(2)
-    return f"3 mẹo ứng dụng AI tăng tốc công việc ca {slot}", rotated_theme
+    fallback_tp = f"3 mẹo dùng AI miễn phí tiết kiệm 2 giờ mỗi ngày ca {slot}"
+    return fallback_tp, _pick_fresh_theme(fallback_tp)
 
 
 def generate_batch_topics(recent=(), days=3, api_key=None):
@@ -565,15 +577,15 @@ def generate_batch_topics(recent=(), days=3, api_key=None):
     avoid = "\n".join(f"- {t}" for t in recent) or "(chưa có)"
     headlines = fetch_tech_headlines()
     news_block = "\nTin tức AI/công nghệ mới nhất:\n" + "\n".join(f"- {h}" for h in headlines) if headlines else ""
-    slots = ("SANG", "TRUA", "CHIEU", "TOI")
+    slots = ("TRUA", "TOI")
     count = days * len(slots)
-    prompt = f"""Bạn là giám đốc nội dung kênh 'Thiện AI Thực Chiến'.
-Hãy lập kế hoạch {count} chủ đề video ngắn (chia đều theo thứ tự SANG, TRUA, CHIEU, TOI cho {days} ngày tới).
+    prompt = f"""Bạn là giám đốc nội dung YouTube Shorts kênh 'Thiện AI Thực Chiến'.
+Hãy lập kế hoạch {count} chủ đề video ngắn cực đời thường, dễ viral (chia đều TRUA và TOI cho {days} ngày tới).
 {news_block}
 Các chủ đề đã làm (KHÔNG TRÙNG LẶP):
 {avoid}
 
-Trả về JSON: {{"items": [{{"slot": "SANG", "bg_theme": "clean_light", "topic": "..."}}, ...]}}"""
+Trả về JSON: {{"items": [{{"slot": "TRUA", "bg_theme": "clean_light", "topic": "..."}}, ...]}}"""
     for model in MODELS[:5]:
         try:
             res, _ = _call_with_rotation(model, prompt, keys)
@@ -581,11 +593,10 @@ Trả về JSON: {{"items": [{{"slot": "SANG", "bg_theme": "clean_light", "topic
             out = []
             for idx, it in enumerate(items[:count]):
                 sl = it.get("slot") if it.get("slot") in slots else slots[idx % len(slots)]
-                th = THEMES[(len(recent) + idx) % len(THEMES)]
                 tp = str(it.get("topic", "")).strip()
                 if tp:
-                    out.append((sl, th, tp))
-            if len(out) >= 4:
+                    out.append((sl, _pick_fresh_theme(tp, offset=idx), tp))
+            if len(out) >= 2:
                 return out
         except Exception:
             time.sleep(2)
@@ -593,32 +604,40 @@ Trả về JSON: {{"items": [{{"slot": "SANG", "bg_theme": "clean_light", "topic
 
 
 def generate_evergreen_topics(slot, count=6, recent=(), api_key=None, insights=None):
-    """Sinh danh sách chủ đề EVERGREEN theo đúng nhu cầu tìm kiếm & phản hồi khán giả thực tế cho kho dự trữ Ca Trưa, Ca Chiều & Ca Tối."""
+    """Sinh danh sách chủ đề EVERGREEN ĐẠI CHÚNG, gây tò mò ngay giây 0:00 cho 2 ca vàng TRUA (11:45) & TOI (20:00)."""
     keys = get_api_keys(api_key)
     avoid = "\n".join(f"- {t}" for t in recent[-35:]) or "(chưa có)"
     focus_map = {
-        "TRUA": "So sánh tính năng AI Free vs Pro, bài toán tiết kiệm thời gian/chi phí thực tế, cách chọn công cụ AI thông minh cho dân văn phòng/kinh doanh",
-        "CHIEU": "Giải cứu việc văn phòng cuối giờ: sửa nhanh lỗi Excel/Google Sheets, tóm tắt PDF/Word dài 100 trang, lập báo cáo & xử lý Email trong 15 giây",
-        "TOI": "Quy trình 3 bước tự động hóa thực chiến, câu lệnh Prompt mẫu chuyên sâu copy-dùng-ngay cho công việc, học tập và sáng tạo nội dung",
+        "TRUA": (
+            "Góc giải trí + bất ngờ giờ nghỉ trưa: 3 công cụ AI miễn phí mạnh ngang bản trả phí 500k/tháng, "
+            "sai lầm 90% người mới mắc phải khiến ChatGPT/Gemini trả lời dở tệ, so sánh gây tranh cãi (ChatGPT vs Gemini vs NotebookLM), "
+            "mẹo dùng AI ngay trên điện thoại ai cũng áp dụng được trong 10 giây"
+        ),
+        "TOI": (
+            "Góc thực chiến đáng lưu lại buổi tối: giải cứu Excel/Word/PDF/PowerPoint trong 15 giây, "
+            "câu lệnh Prompt mẫu copy dùng ngay cho dân văn phòng & sinh viên (viết CV, học tiếng Anh, tóm tắt sách/PDF 100 trang, làm slide), "
+            "tính năng ẩn cực mạnh trên ChatGPT/Gemini ít người biết"
+        ),
     }
     focus = focus_map.get(slot, focus_map["TOI"])
     trends = fetch_yt_autocomplete()
     trend_block = ("\nTừ khóa người Việt ĐANG TÌM KIẾM NHIỀU NHẤT trên YouTube:\n" + "\n".join(f"- {x}" for x in trends[:10])) if trends else ""
     ins_block = _format_insights_block(insights)
-    prompt = f"""Bạn là giám đốc nội dung kênh 'Thiện AI Thực Chiến'.
-Hãy đề xuất {count} chủ đề video ngắn EVERGREEN (giá trị thực chiến bền vững, KHÔNG gắn ngày tháng cụ thể) cho ca {slot}:
+    prompt = f"""Bạn là giám đốc nội dung YouTube Shorts chuyên kéo view tự nhiên cho kênh 'Thiện AI Thực Chiến'.
+Hãy đề xuất {count} chủ đề video ngắn EVERGREEN (giá trị bền vững, KHÔNG gắn ngày tháng) cho ca {slot}:
 Định hướng ca {slot}: {focus}.{trend_block}{ins_block}
 
-Quy tắc tối ưu theo nhu cầu khán giả:
-- Dành khoảng 60% chủ đề bám sát từ khóa người Việt đang tìm kiếm hoặc đào sâu nhóm chủ đề đang có điểm xem/giữ chân cao nhất.
-- Nếu có câu hỏi từ bình luận khán giả, biến ít nhất 1 câu hỏi thành 1 chủ đề trả lời trực tiếp.
+Quy tắc VÀNG để người lướt YouTube Shorts dừng lại xem ngay:
+- Viết cực ĐỜI THƯỜNG, sát sườn với sinh viên, nhân viên văn phòng, người bán hàng online — có con số cụ thể (10 giây, 500k, 100 trang, 3 web miễn phí...).
+- TUYỆT ĐỐI CẤM văn phong học thuật / báo cáo doanh nghiệp B2B (cấm các cụm: "ngân sách doanh nghiệp", "quản trị nhân sự", "hạ tầng dữ liệu", "tài liệu chuyên ngành", "phân tích tài chính doanh nghiệp").
+- Dành 60% chủ đề bám sát từ khóa người Việt đang tìm nhiều trên YouTube; nếu có câu hỏi từ khán giả thì biến thành 1 chủ đề trả lời trực tiếp.
 
-Các chủ đề đã có trong kho (TUYỆT ĐỐI KHÔNG TRÙNG Ý TƯỞNG):
+Các chủ đề đã có (TUYỆT ĐỐI KHÔNG TRÙNG Ý TƯỞNG):
 {avoid}
 
 Trả về JSON đúng định dạng:
-{{"items": [{{"bg_theme": "{'|'.join(THEMES)}", "topic": "Tên chủ đề súc tích 10-18 từ"}}, ...]}}"""
-    offset = {"TRUA": 0, "CHIEU": 2, "TOI": 5}.get(slot, 3)
+{{"items": [{{"bg_theme": "{'|'.join(THEMES)}", "topic": "Tên chủ đề đời thường, hút mắt 10-16 từ"}}, ...]}}"""
+    offset = {"TRUA": 1, "TOI": 5}.get(slot, 3)
     for model in MODELS[:5]:
         try:
             res, _ = _call_with_rotation(model, prompt, keys)
@@ -627,17 +646,17 @@ Trả về JSON đúng định dạng:
             for idx, it in enumerate(raw_items[:count]):
                 if not isinstance(it, dict):
                     continue
-                th = THEMES[(len(recent) + offset + idx) % len(THEMES)]
                 tp = str(it.get("topic", "")).strip()
                 if tp:
-                    out.append((sl := slot, th, tp))
+                    th = THEMES[(int(time.time() // 60) + offset + idx) % len(THEMES)]
+                    out.append((slot, th, tp))
             if out:
-                print(f"[gemini] đã sinh {len(out)} chủ đề Evergreen tối ưu theo nhu cầu khán giả cho ca {slot}")
+                print(f"[gemini] đã sinh {len(out)} chủ đề Evergreen đại chúng cho ca {slot}")
                 return out
         except Exception as ex:
             print(f"[gemini] generate_evergreen_topics ({model}) lỗi: {str(ex)[:100]}")
             time.sleep(2)
-    return [(slot, THEMES[(len(recent) + offset) % len(THEMES)], f"Bí quyết ứng dụng AI tối ưu hiệu suất làm việc ca {slot}")]
+    return [(slot, THEMES[(offset + int(time.time())) % len(THEMES)], f"3 mẹo dùng AI miễn phí rút ngắn 2 giờ làm việc mỗi ngày ({slot})")]
 
 
 def generate_comment_reply(video_topic, viewer_comment, api_key=None):

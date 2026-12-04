@@ -22,12 +22,12 @@ from sheets_client import SheetsClient  # noqa: E402
 from telegram_bot import TelegramBot  # noqa: E402
 
 VN = datetime.timezone(datetime.timedelta(hours=7))
-VAULT_SLOTS = ("TRUA", "CHIEU", "TOI")
-TARGET_PER_SLOT = 7  # 7 Trưa + 7 Chiều + 7 Tối = 21 video dựng sẵn (đủ phát tự động 7 ngày)
+VAULT_SLOTS = ("TRUA", "TOI")
+TARGET_PER_SLOT = 7  # 7 Trưa (11:45) + 7 Tối (20:00) = 14 video dựng sẵn (đủ phát tự động 7 ngày)
 
 
 def pick_needed_slot(counts, target=TARGET_PER_SLOT):
-    """Chọn ca đang thiếu nhiều nhất trong 3 ca Evergreen (TRUA / CHIEU / TOI) để kho luôn cân bằng 1:1:1."""
+    """Chọn ca đang thiếu nhiều nhất trong 2 ca vàng (TRUA / TOI) để kho luôn cân bằng 1:1."""
     if all(counts.get(s, 0) >= target for s in VAULT_SLOTS):
         return None
     return min(VAULT_SLOTS, key=lambda s: counts.get(s, 0))
@@ -119,7 +119,6 @@ def main():
     print(
         f"[buffer] Hoàn tất đợt chạy: dựng thêm {len(made)} video. Tổng kho hiện tại: {total_buf}/{cap_total} "
         f"(TRUA={final_counts.get('TRUA', 0)}/{a.target_per_slot}, "
-        f"CHIEU={final_counts.get('CHIEU', 0)}/{a.target_per_slot}, "
         f"TOI={final_counts.get('TOI', 0)}/{a.target_per_slot})"
     )
 
@@ -127,13 +126,12 @@ def main():
         lines = "\n".join(f"• [{sl}] {tp} (QA {sc}/10)" for sl, tp, sc in made)
         days_ready = min(final_counts.get(s, 0) for s in VAULT_SLOTS)
         TelegramBot().send_text(
-            f"📦 ĐÃ NẠP THÊM {len(made)} VIDEO VÀO KHO DỰ TRỮ (4 CA/NGÀY)\n"
+            f"📦 ĐÃ NẠP THÊM {len(made)} VIDEO MỚI VÀO KHO DỰ TRỮ (2 CA VÀNG)\n"
             f"━━━━━━━━━━━━━━━━━━━━\n"
             f"{lines}\n\n"
             f"📊 Tồn kho dựng sẵn hiện tại: {total_buf}/{cap_total} video\n"
-            f"• Ca Trưa (12:00): {final_counts.get('TRUA', 0)}/{a.target_per_slot} video\n"
-            f"• Ca Chiều (16:30): {final_counts.get('CHIEU', 0)}/{a.target_per_slot} video\n"
-            f"• Ca Tối (20:30): {final_counts.get('TOI', 0)}/{a.target_per_slot} video\n"
+            f"• Ca Trưa (11:45): {final_counts.get('TRUA', 0)}/{a.target_per_slot} video\n"
+            f"• Ca Tối (20:00): {final_counts.get('TOI', 0)}/{a.target_per_slot} video\n"
             f"✨ Đủ phát tự động liên tục trong ~{days_ready} ngày!"
         )
     return 0

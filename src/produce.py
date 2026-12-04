@@ -87,11 +87,11 @@ def retry_pending_youtube(sheets, drive, bot):
 
 
 def maybe_refill_evergreen_topics(sheets, now):
-    """Đảm bảo luôn có sẵn chủ đề CHO_TAO cho Trưa, Chiều & Tối để Xưởng Buffer Factory chạy ngầm."""
+    """Đảm bảo luôn có sẵn chủ đề CHO_TAO cho 2 ca vàng Trưa & Tối để Xưởng Buffer Factory chạy ngầm."""
     rows = sheets.rows()
     all_topics = [r["topic"] for r in rows if r["topic"]]
     insights = sheets.audience_insights()
-    for sl in ("TRUA", "CHIEU", "TOI"):
+    for sl in ("TRUA", "TOI"):
         pend_sl = [r for r in rows if r["status"] == "CHO_TAO" and r["slot"] == sl]
         if len(pend_sl) < 2:
             batch = generate_evergreen_topics(sl, count=4, recent=all_topics, insights=insights)
@@ -108,17 +108,17 @@ def maybe_send_weekly_report(sheets, bot, now, slot):
     rows = sheets.rows()
     da_dang = sum(1 for r in rows if r["status"] == "DA_DANG")
     buf_counts = sheets.buffered_counts()
-    buf_total = buf_counts.get("TRUA", 0) + buf_counts.get("CHIEU", 0) + buf_counts.get("TOI", 0)
+    buf_total = buf_counts.get("TRUA", 0) + buf_counts.get("TOI", 0)
     top3 = sheets.top_performing_hooks(3)
     top_txt = "\n".join(f"  {i+1}. {h}" for i, h in enumerate(top3)) if top3 else "  (Đang cập nhật lượt xem)"
     bot.send_text(
         f"📊 BÁO CÁO TỔNG KẾT TUẦN — Thiện AI Thực Chiến\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
         f"• Tổng số video đã xuất bản: {da_dang} video\n"
-        f"• Kho dự trữ thông minh 4 ca/ngày: {buf_total}/21 video "
-        f"(Trưa: {buf_counts.get('TRUA', 0)}/7 | Chiều: {buf_counts.get('CHIEU', 0)}/7 | Tối: {buf_counts.get('TOI', 0)}/7)\n\n"
+        f"• Kho dự trữ 2 ca vàng/ngày: {buf_total}/14 video "
+        f"(Trưa 11:45: {buf_counts.get('TRUA', 0)}/7 | Tối 20:00: {buf_counts.get('TOI', 0)}/7)\n\n"
         f"🏆 Top 3 video hiệu quả nhất trên YouTube Shorts:\n{top_txt}\n\n"
-        f"✨ Ca Sáng săn tin nóng mỗi sáng; Ca Trưa, Chiều & Tối phát siêu tốc từ Kho Dự Trữ!"
+        f"✨ Mỗi ngày phát 2 khung giờ vàng (11:45 & 20:00) để tối đa hóa đề xuất YouTube!"
     )
 
 
@@ -128,8 +128,8 @@ def publish_from_vault(row, eff_slot, sheets, drive, bot, manual_approve=False):
     vid = str(row["video_url_or_drive_id"]).split("|")[0]
     sheets.update(r, status="DANG_DANG")
     buf_left = sheets.buffered_counts()
-    rem = buf_left.get("TRUA", 0) + buf_left.get("CHIEU", 0) + buf_left.get("TOI", 0)
-    print(f"[vault] Xuất kho siêu tốc dòng {r} [{eff_slot}]: {row['id']} | drive_id={vid} (Còn {rem}/21 bài trong kho)")
+    rem = buf_left.get("TRUA", 0) + buf_left.get("TOI", 0)
+    print(f"[vault] Xuất kho siêu tốc dòng {r} [{eff_slot}]: {row['id']} | drive_id={vid} (Còn {rem}/14 bài trong kho)")
 
     pinned_q, yt_title, full_pr, badge_txt = "", "", "", ""
     sc_obj = {}
@@ -173,7 +173,7 @@ def publish_from_vault(row, eff_slot, sheets, drive, bot, manual_approve=False):
                     print(f"[facebook] CẢNH BÁO ({ex!r})")
 
         comm_txt = build_community_post(row["topic"], sc_obj, yt_url=yt_url or "")
-        vault_note = f"Đã kiểm duyệt sẵn • Tồn kho còn {rem}/21 video"
+        vault_note = f"Đã kiểm duyệt sẵn • Tồn kho còn {rem}/14 video"
         msg_id = bot.send_for_approval(
             mp4, row["id"], row["topic"], row["caption"],
             drive_id=vid, youtube_url=yt_url, youtube_mode=yt_mode, fb_url=fb_url, qa_note=vault_note, community_post=comm_txt,
